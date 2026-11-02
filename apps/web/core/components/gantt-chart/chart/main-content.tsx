@@ -29,6 +29,7 @@ import { useBulkOperationStatus } from "@/hooks/use-bulk-operation-status";
 // local imports
 import { DEFAULT_BLOCK_WIDTH, GANTT_SELECT_GROUP, HEADER_HEIGHT } from "../constants";
 import { getItemPositionWidth } from "../views";
+import { GanttChartRelationLines } from "./relation-lines";
 import { TimelineDragHelper } from "./timeline-drag-helper";
 
 type Props = {
@@ -205,7 +206,6 @@ export const GanttChartMainContent = observer(function GanttChartMainContent(pro
                     }}
                   >
                     <GanttChartRowList
-                      blockIds={blockIds}
                       blockUpdateHandler={blockUpdateHandler}
                       handleScrollToBlock={handleScrollToBlock}
                       enableAddBlock={enableAddBlock}
@@ -213,8 +213,8 @@ export const GanttChartMainContent = observer(function GanttChartMainContent(pro
                       selectionHelpers={helpers}
                       ganttContainerRef={ganttContainerRef}
                     />
+                    <GanttChartRelationLines width={itemsContainerWidth} showAllBlocks={showAllBlocks} />
                     <GanttChartBlocksList
-                      blockIds={blockIds}
                       blockToRender={blockToRender}
                       enableBlockLeftResize={enableBlockLeftResize}
                       enableBlockRightResize={enableBlockRightResize}

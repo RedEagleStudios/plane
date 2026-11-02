@@ -35,6 +35,8 @@ type Props = {
   showAllBlocks?: boolean;
   selectionHelpers?: TSelectionHelper;
   isEpic?: boolean;
+  /** show sub-work item toggles that nest children below their parent */
+  enableBlockExpansion?: boolean;
 };
 
 export const IssueGanttSidebar = observer(function IssueGanttSidebar(props: Props) {
@@ -49,9 +51,10 @@ export const IssueGanttSidebar = observer(function IssueGanttSidebar(props: Prop
     showAllBlocks = false,
     selectionHelpers,
     isEpic = false,
+    enableBlockExpansion = false,
   } = props;
 
-  const { getBlockById } = useTimeLineChart(GANTT_TIMELINE_TYPE.ISSUE);
+  const { getBlockById, getVisibleRows } = useTimeLineChart(GANTT_TIMELINE_TYPE.ISSUE);
 
   const {
     issues: { getIssueLoader },
@@ -76,42 +79,50 @@ export const IssueGanttSidebar = observer(function IssueGanttSidebar(props: Prop
     handleOrderChange(draggingBlockId, droppedBlockId, dropAtEndOfList, blockIds, getBlockById, blockUpdateHandler);
   };
 
+  const rows = getVisibleRows(showAllBlocks);
+  let lastRootRowKey: string | undefined;
+  for (const row of rows) if (row.depth === 0) lastRootRowKey = row.key;
+
   return (
     <div>
       {blockIds ? (
         <>
-          {blockIds.map((blockId, index) => {
-            const block = getBlockById(blockId);
-            const isBlockVisibleOnSidebar = block?.start_date && block?.target_date;
-
-            // hide the block if it doesn't have start and target dates and showAllBlocks is false
-            if (!block || (!showAllBlocks && !isBlockVisibleOnSidebar)) return;
+          {rows.map((row) => {
+            const block = getBlockById(row.id);
+            const sidebarBlock = (isDragging: boolean) => (
+              <IssuesSidebarBlock
+                block={block}
+                depth={row.depth}
+                enableSelection={enableSelection && row.depth === 0}
+                enableExpansion={enableBlockExpansion}
+                isDragging={isDragging}
+                selectionHelpers={selectionHelpers}
+                isEpic={isEpic}
+              />
+            );
 
             return (
               <RenderIfVisible
-                key={block.id}
+                key={row.key}
                 root={ganttContainerRef}
                 horizontalOffset={100}
                 verticalOffset={200}
                 shouldRecordHeights={false}
                 placeholderChildren={<GanttLayoutListItemLoader />}
               >
-                <GanttDnDHOC
-                  id={block.id}
-                  isLastChild={index === blockIds.length - 1}
-                  isDragEnabled={enableReorder}
-                  onDrop={handleOnDrop}
-                >
-                  {(isDragging: boolean) => (
-                    <IssuesSidebarBlock
-                      block={block}
-                      enableSelection={enableSelection}
-                      isDragging={isDragging}
-                      selectionHelpers={selectionHelpers}
-                      isEpic={isEpic}
-                    />
-                  )}
-                </GanttDnDHOC>
+                {/* only top level rows map to blockIds, so only they can be reordered */}
+                {row.depth === 0 ? (
+                  <GanttDnDHOC
+                    id={row.id}
+                    isLastChild={row.key === lastRootRowKey}
+                    isDragEnabled={enableReorder}
+                    onDrop={handleOnDrop}
+                  >
+                    {sidebarBlock}
+                  </GanttDnDHOC>
+                ) : (
+                  sidebarBlock(false)
+                )}
               </RenderIfVisible>
             );
           })}

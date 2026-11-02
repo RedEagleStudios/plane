@@ -5,7 +5,7 @@
  */
 
 import { API_BASE_URL } from "@plane/constants";
-import type { TIssueRelation, TIssue, TIssueRelationTypes } from "@plane/types";
+import type { TIssueDependency, TIssueRelation, TIssue, TIssueRelationTypes } from "@plane/types";
 // services
 import { APIService } from "@/services/api.service";
 
@@ -16,6 +16,14 @@ export class IssueRelationService extends APIService {
 
   async listIssueRelations(workspaceSlug: string, projectId: string, issueId: string): Promise<TIssueRelation> {
     return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/issues/${issueId}/issue-relation/`)
+      .then((response) => response?.data)
+      .catch((error) => {
+        throw error?.response?.data;
+      });
+  }
+
+  async listProjectDependencies(workspaceSlug: string, projectId: string): Promise<TIssueDependency[]> {
+    return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/issue-dependencies/`)
       .then((response) => response?.data)
       .catch((error) => {
         throw error?.response?.data;

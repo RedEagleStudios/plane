@@ -4,7 +4,10 @@
  * See the LICENSE file for details.
  */
 
+import { useEffect } from "react";
 import { observer } from "mobx-react";
+import { useParams } from "next/navigation";
+import { ChevronRight } from "lucide-react";
 // plane imports
 import type { IGanttBlock } from "@plane/types";
 import { Row } from "@plane/ui";
@@ -17,21 +20,52 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import type { TSelectionHelper } from "@/hooks/use-multiple-select";
 import { useTimeLineChartStore } from "@/hooks/use-timeline-chart";
 // local imports
-import { BLOCK_HEIGHT, GANTT_SELECT_GROUP } from "../../constants";
+import { BLOCK_HEIGHT, GANTT_SELECT_GROUP, SIDEBAR_INDENT_WIDTH } from "../../constants";
 
 type Props = {
   block: IGanttBlock;
+  depth: number;
   enableSelection: boolean;
+  enableExpansion: boolean;
   isDragging: boolean;
   selectionHelpers?: TSelectionHelper;
   isEpic?: boolean;
 };
 
 export const IssuesSidebarBlock = observer(function IssuesSidebarBlock(props: Props) {
-  const { block, enableSelection, isDragging, selectionHelpers, isEpic = false } = props;
+  const { block, depth, enableSelection, enableExpansion, isDragging, selectionHelpers, isEpic = false } = props;
+  // router
+  const { workspaceSlug } = useParams();
   // store hooks
-  const { updateActiveBlockId, isBlockActive, getNumberOfDaysFromPosition } = useTimeLineChartStore();
-  const { getIsIssuePeeked } = useIssueDetail();
+  const {
+    updateActiveBlockId,
+    isBlockActive,
+    getNumberOfDaysFromPosition,
+    isBlockExpanded,
+    toggleBlockExpanded,
+    getBlockChildIds,
+  } = useTimeLineChartStore();
+  const {
+    getIsIssuePeeked,
+    issue: { getIssueById },
+    subIssues: { fetchSubIssues, subscribeToSubIssues },
+  } = useIssueDetail();
+
+  const issue = getIssueById(block?.id);
+  const projectId = issue?.project_id;
+  const canExpand = enableExpansion && (issue?.sub_issues_count ?? 0) > 0;
+  const isExpanded = canExpand && isBlockExpanded(block.id);
+  const areChildrenLoaded = getBlockChildIds(block?.id) !== undefined;
+
+  // load children once, and keep them fresh while the row stays expanded
+  useEffect(() => {
+    if (!isExpanded || !workspaceSlug || !projectId) return;
+    if (!areChildrenLoaded)
+      fetchSubIssues(workspaceSlug.toString(), projectId, block.id).catch((error) => {
+        console.error("Error fetching sub-work items for the timeline:", error);
+      });
+    return subscribeToSubIssues(workspaceSlug.toString(), projectId, block.id);
+  }, [areChildrenLoaded, block.id, fetchSubIssues, isExpanded, projectId, subscribeToSubIssues, workspaceSlug]);
 
   const isBlockComplete = !!block?.start_date && !!block?.target_date;
   const duration = isBlockComplete ? getNumberOfDaysFromPosition(block?.position?.width) : undefined;
@@ -80,7 +114,27 @@ export const IssuesSidebarBlock = observer(function IssuesSidebarBlock(props: Pr
             />
           </div>
         )}
-        <div className="flex h-full flex-grow items-center justify-between gap-2 truncate">
+        <div
+          className="flex h-full flex-grow items-center justify-between gap-2 truncate"
+          style={{ paddingLeft: `${depth * SIDEBAR_INDENT_WIDTH}px` }}
+        >
+          {enableExpansion && (
+            <div className="grid size-4 flex-shrink-0 place-items-center">
+              {canExpand && (
+                <button
+                  type="button"
+                  aria-expanded={isExpanded}
+                  className="grid size-4 place-items-center rounded-xs text-placeholder hover:bg-layer-1-hover hover:text-primary"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleBlockExpanded(block.id);
+                  }}
+                >
+                  <ChevronRight className={cn("size-3.5 transition-transform", { "rotate-90": isExpanded })} />
+                </button>
+              )}
+            </div>
+          )}
           <div className="flex-grow truncate">
             <IssueGanttSidebarBlock issueId={block.data.id} isEpic={isEpic} />
           </div>

@@ -6,6 +6,12 @@
 
 export const BLOCK_HEIGHT = 44;
 
+/** height of the bar drawn inside a row, vertically centered */
+export const BLOCK_BAR_HEIGHT = 32;
+
+/** sidebar indentation per sub-work item level */
+export const SIDEBAR_INDENT_WIDTH = 16;
+
 export const HEADER_HEIGHT = 48;
 
 export const GANTT_BREADCRUMBS_HEIGHT = 40;

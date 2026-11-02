@@ -20,16 +20,16 @@ import { ChartAddBlock } from "../helpers";
 
 type Props = {
   blockId: string;
-  showAllBlocks: boolean;
+  /** unique per row, since a block can be rendered in more than one row */
+  rowKey: string;
   blockUpdateHandler: (block: any, payload: IBlockUpdateData) => void;
   handleScrollToBlock: (block: IGanttBlock) => void;
   enableAddBlock: boolean;
   selectionHelpers: TSelectionHelper;
-  ganttContainerRef: React.RefObject<HTMLDivElement>;
 };
 
 export const BlockRow = observer(function BlockRow(props: Props) {
-  const { blockId, showAllBlocks, blockUpdateHandler, handleScrollToBlock, enableAddBlock, selectionHelpers } = props;
+  const { blockId, rowKey, blockUpdateHandler, handleScrollToBlock, enableAddBlock, selectionHelpers } = props;
   // states
   const [isHidden, setIsHidden] = useState(false);
   const [isBlockHiddenOnLeft, setIsBlockHiddenOnLeft] = useState(false);
@@ -41,7 +41,7 @@ export const BlockRow = observer(function BlockRow(props: Props) {
 
   useEffect(() => {
     const intersectionRoot = document.querySelector("#gantt-container") as HTMLDivElement;
-    const timelineBlock = document.getElementById(`gantt-block-${block?.id}`);
+    const timelineBlock = document.getElementById(`gantt-block-${rowKey}`);
     if (!timelineBlock || !intersectionRoot) return;
 
     setIsBlockHiddenOnLeft(
@@ -51,7 +51,7 @@ export const BlockRow = observer(function BlockRow(props: Props) {
     );
 
     // Observe if the block is visible on the chart
-    const observer = new IntersectionObserver(
+    const visibilityObserver = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           setIsHidden(!entry.isIntersecting);
@@ -64,15 +64,14 @@ export const BlockRow = observer(function BlockRow(props: Props) {
       }
     );
 
-    observer.observe(timelineBlock);
+    visibilityObserver.observe(timelineBlock);
 
     return () => {
-      observer.unobserve(timelineBlock);
+      visibilityObserver.unobserve(timelineBlock);
     };
-  }, [block]);
+  }, [block, rowKey]);
 
-  // hide the block if it doesn't have start and target dates and showAllBlocks is false
-  if (!block || !block.data || (!showAllBlocks && !(block.start_date && block.target_date))) return null;
+  if (!block || !block.data) return null;
 
   const isBlockVisibleOnChart = block.start_date || block.target_date;
   const isBlockSelected = selectionHelpers.getIsEntitySelected(block.id);

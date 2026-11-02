@@ -5,9 +5,10 @@
  */
 
 import { observer } from "mobx-react";
-import { Expand, Shrink } from "lucide-react";
+import { Expand, Shrink, Spline } from "lucide-react";
 import { useTranslation } from "@plane/i18n";
 // plane
+import { GANTT_TIMELINE_TYPE } from "@plane/types";
 import type { TGanttViews } from "@plane/types";
 import { Row } from "@plane/ui";
 // components
@@ -18,6 +19,7 @@ import { VIEWS_LIST } from "@/components/gantt-chart/data";
 import { useTimeLineChartStore } from "@/hooks/use-timeline-chart";
 //
 import { GANTT_BREADCRUMBS_HEIGHT } from "../constants";
+import { useTimeLineType } from "../contexts";
 
 type Props = {
   blockIds: string[];
@@ -34,7 +36,9 @@ export const GanttChartHeader = observer(function GanttChartHeader(props: Props)
   const { blockIds, fullScreenMode, handleChartView, handleToday, loaderTitle, toggleFullScreenMode, showToday } =
     props;
   // chart hook
-  const { currentView } = useTimeLineChartStore();
+  const { currentView, showRelationLines, toggleRelationLines } = useTimeLineChartStore();
+  // only work item timelines have sub-work items and dependencies to draw
+  const hasRelationLines = useTimeLineType() === GANTT_TIMELINE_TYPE.ISSUE;
 
   return (
     <Row
@@ -49,7 +53,8 @@ export const GanttChartHeader = observer(function GanttChartHeader(props: Props)
 
       <div className="flex flex-wrap items-center gap-2">
         {VIEWS_LIST.map((chartView: any) => (
-          <div
+          <button
+            type="button"
             key={chartView?.key}
             className={cn(
               "cursor-pointer rounded-md bg-layer-transparent p-1 px-2 text-11 hover:bg-layer-transparent-hover",
@@ -60,7 +65,7 @@ export const GanttChartHeader = observer(function GanttChartHeader(props: Props)
             onClick={() => handleChartView(chartView?.key)}
           >
             {t(chartView?.i18n_title)}
-          </div>
+          </button>
         ))}
       </div>
 
@@ -71,6 +76,21 @@ export const GanttChartHeader = observer(function GanttChartHeader(props: Props)
           onClick={handleToday}
         >
           {t("common.today")}
+        </button>
+      )}
+
+      {hasRelationLines && (
+        <button
+          type="button"
+          aria-pressed={showRelationLines}
+          className={cn(
+            "flex items-center gap-1 rounded-md bg-layer-transparent p-1 px-2 text-11 hover:bg-layer-transparent-hover",
+            { "bg-layer-transparent-selected": showRelationLines }
+          )}
+          onClick={toggleRelationLines}
+        >
+          <Spline className="size-3" />
+          {t("common.relations")}
         </button>
       )}
 

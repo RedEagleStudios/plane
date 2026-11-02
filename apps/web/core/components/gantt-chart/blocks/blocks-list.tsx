@@ -4,12 +4,12 @@
  * See the LICENSE file for details.
  */
 
-//
+import { observer } from "mobx-react";
 import type { IBlockUpdateDependencyData } from "@plane/types";
 import { GanttChartBlock } from "@/components/gantt-chart/blocks/block";
+import { useTimeLineChartStore } from "@/hooks/use-timeline-chart";
 
 export type GanttChartBlocksProps = {
-  blockIds: string[];
   blockToRender: (data: any) => React.ReactNode;
   enableBlockLeftResize: boolean | ((blockId: string) => boolean);
   enableBlockRightResize: boolean | ((blockId: string) => boolean);
@@ -20,9 +20,8 @@ export type GanttChartBlocksProps = {
   enableDependency: boolean | ((blockId: string) => boolean);
 };
 
-export function GanttChartBlocksList(props: GanttChartBlocksProps) {
+export const GanttChartBlocksList = observer(function GanttChartBlocksList(props: GanttChartBlocksProps) {
   const {
-    blockIds,
     blockToRender,
     enableBlockLeftResize,
     enableBlockRightResize,
@@ -32,27 +31,28 @@ export function GanttChartBlocksList(props: GanttChartBlocksProps) {
     updateBlockDates,
     enableDependency,
   } = props;
+  const { getVisibleRows } = useTimeLineChartStore();
 
   return (
     <>
-      {blockIds?.map((blockId) => (
+      {getVisibleRows(showAllBlocks).map((row) => (
         <GanttChartBlock
-          key={blockId}
-          blockId={blockId}
-          showAllBlocks={showAllBlocks}
+          key={row.key}
+          blockId={row.id}
+          rowKey={row.key}
           blockToRender={blockToRender}
           enableBlockLeftResize={
-            typeof enableBlockLeftResize === "function" ? enableBlockLeftResize(blockId) : enableBlockLeftResize
+            typeof enableBlockLeftResize === "function" ? enableBlockLeftResize(row.id) : enableBlockLeftResize
           }
           enableBlockRightResize={
-            typeof enableBlockRightResize === "function" ? enableBlockRightResize(blockId) : enableBlockRightResize
+            typeof enableBlockRightResize === "function" ? enableBlockRightResize(row.id) : enableBlockRightResize
           }
-          enableBlockMove={typeof enableBlockMove === "function" ? enableBlockMove(blockId) : enableBlockMove}
-          enableDependency={typeof enableDependency === "function" ? enableDependency(blockId) : enableDependency}
+          enableBlockMove={typeof enableBlockMove === "function" ? enableBlockMove(row.id) : enableBlockMove}
+          enableDependency={typeof enableDependency === "function" ? enableDependency(row.id) : enableDependency}
           ganttContainerRef={ganttContainerRef}
           updateBlockDates={updateBlockDates}
         />
       ))}
     </>
   );
-}
+});

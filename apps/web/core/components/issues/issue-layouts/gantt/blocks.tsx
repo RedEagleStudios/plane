@@ -10,8 +10,9 @@ import { useParams } from "next/navigation";
 import { Popover } from "@plane/propel/popover";
 import { Tooltip } from "@plane/propel/tooltip";
 import { ControlLink } from "@plane/ui";
-import { findTotalDaysInRange, generateWorkItemLink } from "@plane/utils";
+import { generateWorkItemLink } from "@plane/utils";
 // components
+import { ButtonAvatars } from "@/components/dropdowns/member/avatar";
 import { SIDEBAR_WIDTH } from "@/components/gantt-chart/constants";
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
 // hooks
@@ -55,8 +56,6 @@ export const IssueGanttBlock = observer(function IssueGanttBlock(props: Props) {
 
   const handleIssuePeekOverview = () => handleRedirection(workspaceSlug, issueDetails, isMobile);
 
-  const duration = findTotalDaysInRange(issueDetails?.start_date, issueDetails?.target_date) || 0;
-
   return (
     <Popover delay={100} openOnHover>
       <Popover.Button
@@ -69,12 +68,16 @@ export const IssueGanttBlock = observer(function IssueGanttBlock(props: Props) {
             style={blockStyle}
             onClick={handleIssuePeekOverview}
           >
-            <div className="absolute top-0 left-0 h-full w-full bg-surface-1/50" />
+            <div className="absolute top-0 left-0 h-full w-full rounded-sm bg-surface-1/50" />
+            {/* the title may run past short bars so it stays readable */}
             <div
-              className="sticky w-auto flex-1 truncate overflow-hidden px-2.5 py-1 text-13 text-primary"
+              className="sticky flex flex-shrink-0 items-center gap-1.5 px-2.5 py-1 text-13 font-medium whitespace-nowrap text-primary"
               style={{ left: `${SIDEBAR_WIDTH}px` }}
             >
-              {issueDetails?.name}
+              <span>{issueDetails?.name}</span>
+              {!!issueDetails?.assignee_ids?.length && (
+                <ButtonAvatars showTooltip userIds={issueDetails.assignee_ids} size="sm" />
+              )}
             </div>
           </div>
         }

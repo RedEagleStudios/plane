@@ -23,6 +23,27 @@ export interface IGanttBlock {
   meta?: Record<string, any>;
 }
 
+/** One rendered timeline row; the same block can appear in several rows (e.g. top level and nested). */
+export type TGanttRow = {
+  /** unique per row: ancestor ids and own id joined with "/" */
+  key: string;
+  id: string;
+  depth: number;
+  parentId?: string;
+};
+
+/** finish-to-start link: `blockingId` has to finish before `blockedId` can start */
+export type TGanttDependency = {
+  blockingId: string;
+  blockedId: string;
+};
+
+export type TIssueDependency = {
+  id: string;
+  blocking_issue_id: string;
+  blocked_issue_id: string;
+};
+
 export interface IBlockUpdateData {
   sort_order?: {
     destinationIndex: number;

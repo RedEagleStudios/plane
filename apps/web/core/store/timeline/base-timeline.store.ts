@@ -5,13 +5,15 @@
  */
 
 import { isEqual, set } from "lodash-es";
-import { action, makeObservable, observable, runInAction } from "mobx";
+import { action, computed, makeObservable, observable, runInAction } from "mobx";
 import { computedFn } from "mobx-utils";
 // components
 import type {
   ChartDataType,
   IBlockUpdateDependencyData,
   IGanttBlock,
+  TGanttDependency,
+  TGanttRow,
   TGanttViews,
   EGanttBlockType,
 } from "@plane/types";
@@ -44,9 +46,20 @@ export interface IBaseTimelineStore {
   renderView: any;
   isDragging: boolean;
   isDependencyEnabled: boolean;
+  expandedBlockIds: Set<string>;
+  showRelationLines: boolean;
+  /** block ids flattened into rendered rows, with expanded children nested below their parent */
+  rows: TGanttRow[];
   //
   setBlockIds: (ids: string[]) => void;
   getBlockById: (blockId: string) => IGanttBlock;
+  getVisibleRows: (showAllBlocks: boolean) => TGanttRow[];
+  getBlockChildIds: (blockId: string) => string[] | undefined;
+  getDependencies: () => TGanttDependency[];
+  isBlockExpanded: (blockId: string) => boolean;
+  toggleBlockExpanded: (blockId: string) => void;
+  collapseAllBlocks: () => void;
+  toggleRelationLines: () => void;
   // computed functions
   getIsCurrentDependencyDragging: (blockId: string) => boolean;
   isBlockActive: (blockId: string) => boolean;
@@ -84,6 +97,9 @@ export class BaseTimeLineStore implements IBaseTimelineStore {
 
   isDependencyEnabled = false;
 
+  expandedBlockIds: Set<string> = new Set();
+  showRelationLines = true;
+
   constructor(_rootStore: RootStore) {
     makeObservable(this, {
       // observables
@@ -94,6 +110,10 @@ export class BaseTimeLineStore implements IBaseTimelineStore {
       currentViewData: observable,
       activeBlockId: observable.ref,
       renderView: observable,
+      expandedBlockIds: observable,
+      showRelationLines: observable.ref,
+      // computed
+      rows: computed,
       // actions
       setIsDragging: action,
       setBlockIds: action.bound,
@@ -102,6 +122,9 @@ export class BaseTimeLineStore implements IBaseTimelineStore {
       updateCurrentViewData: action.bound,
       updateActiveBlockId: action.bound,
       updateRenderView: action.bound,
+      toggleBlockExpanded: action.bound,
+      collapseAllBlocks: action.bound,
+      toggleRelationLines: action.bound,
     });
 
     this.initGantt();
@@ -115,6 +138,61 @@ export class BaseTimeLineStore implements IBaseTimelineStore {
    */
   setBlockIds = (ids: string[]) => {
     this.blockIds = ids;
+  };
+
+  /**
+   * Child block ids rendered below an expanded block; timelines without hierarchy have none.
+   * Subclasses override this field to expose their hierarchy.
+   */
+  getBlockChildIds = (_blockId: string): string[] | undefined => undefined;
+
+  /** Finish-to-start links between blocks; timelines without relations have none. */
+  getDependencies = (): TGanttDependency[] => [];
+
+  get rows(): TGanttRow[] {
+    const rows: TGanttRow[] = [];
+    const ancestors = new Set<string>();
+
+    const addRow = (id: string, depth: number, parentKey?: string, parentId?: string) => {
+      const key = parentKey ? `${parentKey}/${id}` : id;
+      rows.push({ key, id, depth, parentId });
+      if (!this.expandedBlockIds.has(id)) return;
+
+      const childIds = this.getBlockChildIds(id);
+      if (!childIds) return;
+      // guard against hierarchy cycles while a re-parent is in flight
+      ancestors.add(id);
+      for (const childId of childIds) if (!ancestors.has(childId)) addRow(childId, depth + 1, key, id);
+      ancestors.delete(id);
+    };
+
+    for (const id of this.blockIds ?? []) addRow(id, 0);
+    return rows;
+  }
+
+  /**
+   * rows whose block data is loaded, hiding undated blocks unless showAllBlocks is set
+   */
+  getVisibleRows = computedFn((showAllBlocks: boolean) =>
+    this.rows.filter((row) => {
+      const block = this.blocksMap[row.id];
+      return !!block?.data && (showAllBlocks || (!!block.start_date && !!block.target_date));
+    })
+  );
+
+  isBlockExpanded = computedFn((blockId: string) => this.expandedBlockIds.has(blockId));
+
+  toggleBlockExpanded = (blockId: string) => {
+    if (this.expandedBlockIds.has(blockId)) this.expandedBlockIds.delete(blockId);
+    else this.expandedBlockIds.add(blockId);
+  };
+
+  collapseAllBlocks = () => {
+    this.expandedBlockIds.clear();
+  };
+
+  toggleRelationLines = () => {
+    this.showRelationLines = !this.showRelationLines;
   };
 
   /**
@@ -177,6 +255,7 @@ export class BaseTimeLineStore implements IBaseTimelineStore {
       this.currentViewData = newCurrentViewData;
       this.blocksMap = {};
       this.blockIds = undefined;
+      this.expandedBlockIds.clear();
     });
   };
 
@@ -184,7 +263,7 @@ export class BaseTimeLineStore implements IBaseTimelineStore {
   getBlockById = computedFn((blockId: string) => this.blocksMap[blockId]);
 
   /**
-   * updates the BlocksMap from blockIds
+   * updates the BlocksMap from blockIds and their expanded descendants
    * @param getDataById
    * @returns
    */
@@ -194,8 +273,8 @@ export class BaseTimeLineStore implements IBaseTimelineStore {
     const updatedBlockMaps: { path: string[]; value: any }[] = [];
     const newBlocks: IGanttBlock[] = [];
 
-    // Loop through blockIds to generate blocks Data
-    for (const blockId of this.blockIds) {
+    // Loop through every rendered block id to generate blocks Data
+    for (const blockId of new Set(this.rows.map((row) => row.id))) {
       const blockData = getDataById(blockId);
       if (!blockData) continue;
 
@@ -279,13 +358,13 @@ export class BaseTimeLineStore implements IBaseTimelineStore {
     if (!this.blockIds || !this.isDragging) return;
 
     runInAction(() => {
-      this.blockIds?.forEach((blockId) => {
+      for (const blockId of new Set(this.rows.map((row) => row.id))) {
         const currBlock = this.blocksMap[blockId];
 
-        if (!currBlock || !currBlock.position) return;
+        if (!currBlock || !currBlock.position) continue;
 
         currBlock.position.marginLeft += addedWidth;
-      });
+      }
     });
   });
 

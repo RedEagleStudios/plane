@@ -23,7 +23,8 @@ import { useIssues } from "@/hooks/store/use-issues";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
-import { useTimeLineChart } from "@/hooks/use-timeline-chart";
+import { useIssuesTimeLineChart } from "@/hooks/use-timeline-chart";
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useBulkOperationStatus } from "@/hooks/use-bulk-operation-status";
 // local imports
 import { IssueLayoutHOC } from "../issue-layout-HOC";
@@ -52,9 +53,12 @@ export const BaseGanttRoot = observer(function BaseGanttRoot(props: IBaseGanttRo
   const storeType = useIssueStoreType() as GanttStoreType;
   const { issues, issuesFilter } = useIssues(storeType);
   const { fetchIssues, fetchNextIssues, updateIssue, quickAddIssue } = useIssuesActions(storeType);
-  const { initGantt } = useTimeLineChart(GANTT_TIMELINE_TYPE.ISSUE);
+  const { initGantt, fetchDependencies } = useIssuesTimeLineChart();
   // store hooks
   const { allowPermissions } = useUserPermissions();
+  const {
+    issue: { getIssueById },
+  } = useIssueDetail();
 
   const appliedDisplayFilters = issuesFilter.issueFilters?.displayFilters;
   // plane web hooks
@@ -70,6 +74,13 @@ export const BaseGanttRoot = observer(function BaseGanttRoot(props: IBaseGanttRo
   useEffect(() => {
     initGantt();
   }, [initGantt]);
+
+  useEffect(() => {
+    if (!workspaceSlug || !projectId) return;
+    fetchDependencies(workspaceSlug.toString(), projectId.toString()).catch((error) => {
+      console.error("Error fetching work item dependencies for the timeline:", error);
+    });
+  }, [fetchDependencies, projectId, workspaceSlug]);
 
   const issuesIds = (issues.groupedIssueIds?.[ALL_ISSUES] as string[]) ?? [];
   const nextPageResults = issues.getPaginationData(undefined, undefined)?.nextPageResults;
@@ -110,6 +121,10 @@ export const BaseGanttRoot = observer(function BaseGanttRoot(props: IBaseGanttRo
     [issues, projectId, workspaceSlug, t]
   );
 
+  // dates are saved through the current project, so nested work items from other projects stay read-only
+  const canUpdateBlockDates = (blockId: string) =>
+    isAllowed && getIssueById(blockId)?.project_id === projectId?.toString();
+
   const quickAdd =
     enableIssueCreation && isAllowed ? (
       <QuickAddIssueRoot
@@ -136,12 +151,14 @@ export const BaseGanttRoot = observer(function BaseGanttRoot(props: IBaseGanttRo
             blockIds={issuesIds}
             blockUpdateHandler={updateIssueBlockStructure}
             blockToRender={(data: TIssue) => <IssueGanttBlock issueId={data.id} isEpic={isEpic} />}
-            sidebarToRender={(sidebarProps) => <IssueGanttSidebar {...sidebarProps} showAllBlocks isEpic={isEpic} />}
-            enableBlockLeftResize={isAllowed}
-            enableBlockRightResize={isAllowed}
-            enableBlockMove={isAllowed}
+            sidebarToRender={(sidebarProps) => (
+              <IssueGanttSidebar {...sidebarProps} showAllBlocks isEpic={isEpic} enableBlockExpansion={!isEpic} />
+            )}
+            enableBlockLeftResize={canUpdateBlockDates}
+            enableBlockRightResize={canUpdateBlockDates}
+            enableBlockMove={canUpdateBlockDates}
             enableReorder={appliedDisplayFilters?.order_by === "sort_order" && isAllowed}
-            enableAddBlock={isAllowed}
+            enableAddBlock={canUpdateBlockDates}
             enableSelection={isBulkOperationsEnabled && isAllowed}
             quickAdd={quickAdd}
             loadMoreBlocks={loadMoreIssues}

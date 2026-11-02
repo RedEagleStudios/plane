@@ -22,7 +22,8 @@ import { useGanttResizable } from "../helpers/blockResizables/use-gantt-resizabl
 
 type Props = {
   blockId: string;
-  showAllBlocks: boolean;
+  /** unique per row, since a block can be rendered in more than one row */
+  rowKey: string;
   blockToRender: (data: any) => React.ReactNode;
   enableBlockLeftResize: boolean;
   enableBlockRightResize: boolean;
@@ -35,7 +36,7 @@ type Props = {
 export const GanttChartBlock = observer(function GanttChartBlock(props: Props) {
   const {
     blockId,
-    showAllBlocks,
+    rowKey,
     blockToRender,
     enableBlockLeftResize,
     enableBlockRightResize,
@@ -58,10 +59,7 @@ export const GanttChartBlock = observer(function GanttChartBlock(props: Props) {
   const isBlockVisibleOnChart = block?.start_date || block?.target_date;
   const isBlockComplete = block?.start_date && block?.target_date;
 
-  // hide the block if it doesn't have start and target dates and showAllBlocks is false
-  if (!block || (!showAllBlocks && !isBlockVisibleOnChart)) return null;
-
-  if (!block.data) return null;
+  if (!block?.data) return null;
 
   return (
     <div
@@ -69,7 +67,7 @@ export const GanttChartBlock = observer(function GanttChartBlock(props: Props) {
         "transition-all": !!isMoving && currentView === "week",
         "pointer-events-none": !isBlockVisibleOnChart,
       })}
-      id={`gantt-block-${block.id}`}
+      id={`gantt-block-${rowKey}`}
       ref={resizableRef}
       style={{
         height: `${BLOCK_HEIGHT}px`,

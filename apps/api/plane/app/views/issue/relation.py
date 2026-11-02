@@ -18,17 +18,19 @@ from rest_framework.response import Response
 from rest_framework import status
 
 # Module imports
-from .. import BaseViewSet
+from .. import BaseAPIView, BaseViewSet
 from plane.app.serializers import IssueRelationSerializer, RelatedIssueSerializer
-from plane.app.permissions import ProjectEntityPermission
+from plane.app.permissions import ROLE, ProjectEntityPermission, allow_permission
 from plane.db.models import (
     Project,
+    ProjectMember,
     IssueRelation,
     Issue,
     FileAsset,
     IssueLink,
     CycleIssue,
 )
+from plane.db.models.issue import IssueRelationChoices
 from plane.bgtasks.issue_activities_task import issue_activity
 from plane.utils.issue_relation_mapper import get_actual_relation
 from plane.utils.host import base_host
@@ -291,3 +293,44 @@ class IssueRelationViewSet(BaseViewSet):
             origin=base_host(request=request, is_app=True),
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ProjectIssueDependencyEndpoint(BaseAPIView):
+    """Blocking relations between work items of one project, for timeline dependency lines."""
+
+    @allow_permission([ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST])
+    def get(self, request, slug, project_id):
+        visible_issues = Issue.issue_objects.filter(workspace__slug=slug, project_id=project_id)
+
+        if ProjectMember.objects.filter(
+            workspace__slug=slug,
+            project_id=project_id,
+            member=request.user,
+            role=ROLE.GUEST.value,
+            is_active=True,
+            project__guest_view_all_features=False,
+        ).exists():
+            visible_issues = visible_issues.filter(created_by=request.user)
+
+        dependencies = (
+            IssueRelation.objects.filter(
+                workspace__slug=slug,
+                relation_type=IssueRelationChoices.BLOCKED_BY,
+                issue__in=visible_issues,
+                related_issue__in=visible_issues,
+            )
+            .order_by("created_at")
+            .values("id", "issue_id", "related_issue_id")
+        )
+
+        return Response(
+            [
+                {
+                    "id": dependency["id"],
+                    "blocked_issue_id": dependency["issue_id"],
+                    "blocking_issue_id": dependency["related_issue_id"],
+                }
+                for dependency in dependencies
+            ],
+            status=status.HTTP_200_OK,
+        )
