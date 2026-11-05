@@ -16,14 +16,25 @@ import { HIGHLIGHT_WITH_LINE, highlightIssueOnDrop } from "@/components/issues/i
 
 type Props = {
   id: string;
+  /** rows only reorder among rows of the same group, e.g. the sub-work items of one parent row */
+  group?: string;
   isLastChild: boolean;
   isDragEnabled: boolean;
+  dragDisabledMessage?: string;
   children: (isDragging: boolean) => React.ReactNode;
   onDrop: (draggingBlockId: string | undefined, droppedBlockId: string | undefined, dropAtEndOfList: boolean) => void;
 };
 
 export const GanttDnDHOC = observer(function GanttDnDHOC(props: Props) {
-  const { id, isLastChild, children, onDrop, isDragEnabled } = props;
+  const {
+    id,
+    group = "",
+    isLastChild,
+    children,
+    onDrop,
+    isDragEnabled,
+    dragDisabledMessage = "Drag and drop is only enabled when sorted by manual",
+  } = props;
   // states
   const [isDragging, setIsDragging] = useState(false);
   const [instruction, setInstruction] = useState<"DRAG_OVER" | "DRAG_BELOW" | undefined>(undefined);
@@ -39,7 +50,7 @@ export const GanttDnDHOC = observer(function GanttDnDHOC(props: Props) {
       draggable({
         element,
         canDrag: () => isDragEnabled,
-        getInitialData: () => ({ id, dragInstanceId: "GANTT_REORDER" }),
+        getInitialData: () => ({ id, group, dragInstanceId: "GANTT_REORDER" }),
         onDragStart: () => {
           setIsDragging(true);
         },
@@ -49,14 +60,15 @@ export const GanttDnDHOC = observer(function GanttDnDHOC(props: Props) {
       }),
       dropTargetForElements({
         element,
-        canDrop: ({ source }) => source?.data?.id !== id && source?.data?.dragInstanceId === "GANTT_REORDER",
-        getData: ({ input, element }) => {
+        canDrop: ({ source }) =>
+          source?.data?.id !== id && source?.data?.group === group && source?.data?.dragInstanceId === "GANTT_REORDER",
+        getData: ({ input, element: targetElement }) => {
           const data = { id };
 
           // attach instruction for last in list
           return attachInstruction(data, {
             input,
-            element,
+            element: targetElement,
             currentLevel: 0,
             indentPerLevel: 0,
             mode: isLastChild ? "last-in-group" : "standard",
@@ -94,13 +106,13 @@ export const GanttDnDHOC = observer(function GanttDnDHOC(props: Props) {
         },
       })
     );
-  }, [blockRef?.current, isLastChild, onDrop]);
+  }, [group, id, isDragEnabled, isLastChild, onDrop]);
 
   useOutsideClickDetector(blockRef, () => blockRef?.current?.classList?.remove(HIGHLIGHT_WITH_LINE));
 
   return (
     <div
-      id={`draggable-${id}`}
+      id={`draggable-${group ? `${group}/` : ""}${id}`}
       className={"relative"}
       ref={blockRef}
       onDragStart={() => {
@@ -108,7 +120,7 @@ export const GanttDnDHOC = observer(function GanttDnDHOC(props: Props) {
           setToast({
             title: "Warning!",
             type: TOAST_TYPE.WARNING,
-            message: "Drag and drop is only enabled when sorted by manual",
+            message: dragDisabledMessage,
           });
         }
       }}

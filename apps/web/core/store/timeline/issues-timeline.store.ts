@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { sortBy } from "lodash-es";
 import { action, autorun, makeObservable, observable, runInAction } from "mobx";
 import type { TGanttDependency, TIssueDependency } from "@plane/types";
 import { IssueRelationService } from "@/services/issue";
@@ -36,7 +37,14 @@ export class IssuesTimeLineStore extends BaseTimeLineStore implements IIssuesTim
     });
   }
 
-  getBlockChildIds = (blockId: string) => this.rootStore.issue.issueDetail.subIssues.subIssuesByIssueId(blockId);
+  /** sub-work items in manual order, so they can be sorted by dragging in the sidebar */
+  getBlockChildIds = (blockId: string) => {
+    const childIds = this.rootStore.issue.issueDetail.subIssues.subIssuesByIssueId(blockId);
+    const getIssueById = this.rootStore.issue.issues.getIssueById;
+    if (!childIds) return undefined;
+    // stable sort keeps the API order between equal sort orders
+    return sortBy(childIds, (childId) => getIssueById(childId)?.sort_order ?? 0);
+  };
 
   /**
    * Blocking links for the timeline. Relations edited after load live in the issue detail relation map,

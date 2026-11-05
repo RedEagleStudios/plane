@@ -24,6 +24,9 @@ import { GanttDnDHOC } from "../gantt-dnd-HOC";
 import { handleOrderChange } from "../utils";
 import { IssuesSidebarBlock } from "./block";
 
+/** sibling group of a row: its parent row key, or "" for top level rows */
+const getRowGroup = (rowKey: string) => rowKey.slice(0, Math.max(rowKey.lastIndexOf("/"), 0));
+
 type Props = {
   blockUpdateHandler: (block: any, payload: IBlockUpdateData) => void;
   canLoadMoreBlocks?: boolean;
@@ -37,6 +40,8 @@ type Props = {
   isEpic?: boolean;
   /** show sub-work item toggles that nest children below their parent */
   enableBlockExpansion?: boolean;
+  /** sub-work items always sort manually among their siblings */
+  enableSubBlockReorder?: (blockId: string) => boolean;
 };
 
 export const IssueGanttSidebar = observer(function IssueGanttSidebar(props: Props) {
@@ -52,6 +57,7 @@ export const IssueGanttSidebar = observer(function IssueGanttSidebar(props: Prop
     selectionHelpers,
     isEpic = false,
     enableBlockExpansion = false,
+    enableSubBlockReorder,
   } = props;
 
   const { getBlockById, getVisibleRows } = useTimeLineChart(GANTT_TIMELINE_TYPE.ISSUE);
@@ -71,17 +77,30 @@ export const IssueGanttSidebar = observer(function IssueGanttSidebar(props: Prop
     "100% 0% 100% 0%"
   );
 
-  const handleOnDrop = (
-    draggingBlockId: string | undefined,
-    droppedBlockId: string | undefined,
-    dropAtEndOfList: boolean
-  ) => {
-    handleOrderChange(draggingBlockId, droppedBlockId, dropAtEndOfList, blockIds, getBlockById, blockUpdateHandler);
-  };
-
   const rows = getVisibleRows(showAllBlocks);
-  let lastRootRowKey: string | undefined;
-  for (const row of rows) if (row.depth === 0) lastRootRowKey = row.key;
+  // rows reorder among siblings: top level rows ("" group), or the sub-work items of one parent row
+  const siblingIdsByGroup = new Map<string, string[]>();
+  const lastRowKeyByGroup = new Map<string, string>();
+  for (const row of rows) {
+    const group = getRowGroup(row.key);
+    const siblingIds = siblingIdsByGroup.get(group);
+    if (siblingIds) siblingIds.push(row.id);
+    else siblingIdsByGroup.set(group, [row.id]);
+    lastRowKeyByGroup.set(group, row.key);
+  }
+
+  const handleOnDrop =
+    (group: string) =>
+    (draggingBlockId: string | undefined, droppedBlockId: string | undefined, dropAtEndOfList: boolean) =>
+      handleOrderChange(
+        draggingBlockId,
+        droppedBlockId,
+        dropAtEndOfList,
+        // the top level sort order spans every loaded work item, including ones hidden from the chart
+        group ? (siblingIdsByGroup.get(group) ?? []) : blockIds,
+        getBlockById,
+        blockUpdateHandler
+      );
 
   return (
     <div>
@@ -89,6 +108,7 @@ export const IssueGanttSidebar = observer(function IssueGanttSidebar(props: Prop
         <>
           {rows.map((row) => {
             const block = getBlockById(row.id);
+            const group = getRowGroup(row.key);
             const sidebarBlock = (isDragging: boolean) => (
               <IssuesSidebarBlock
                 block={block}
@@ -110,19 +130,16 @@ export const IssueGanttSidebar = observer(function IssueGanttSidebar(props: Prop
                 shouldRecordHeights={false}
                 placeholderChildren={<GanttLayoutListItemLoader />}
               >
-                {/* only top level rows map to blockIds, so only they can be reordered */}
-                {row.depth === 0 ? (
-                  <GanttDnDHOC
-                    id={row.id}
-                    isLastChild={row.key === lastRootRowKey}
-                    isDragEnabled={enableReorder}
-                    onDrop={handleOnDrop}
-                  >
-                    {sidebarBlock}
-                  </GanttDnDHOC>
-                ) : (
-                  sidebarBlock(false)
-                )}
+                <GanttDnDHOC
+                  id={row.id}
+                  group={group}
+                  isLastChild={row.key === lastRowKeyByGroup.get(group)}
+                  isDragEnabled={group ? !!enableSubBlockReorder?.(row.id) : enableReorder}
+                  dragDisabledMessage={group ? "Sub-work items from other projects can't be reordered here" : undefined}
+                  onDrop={handleOnDrop(group)}
+                >
+                  {sidebarBlock}
+                </GanttDnDHOC>
               </RenderIfVisible>
             );
           })}

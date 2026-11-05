@@ -121,9 +121,8 @@ export const BaseGanttRoot = observer(function BaseGanttRoot(props: IBaseGanttRo
     [issues, projectId, workspaceSlug, t]
   );
 
-  // dates are saved through the current project, so nested work items from other projects stay read-only
-  const canUpdateBlockDates = (blockId: string) =>
-    isAllowed && getIssueById(blockId)?.project_id === projectId?.toString();
+  // edits are saved through the current project, so nested work items from other projects stay read-only
+  const canEditBlock = (blockId: string) => isAllowed && getIssueById(blockId)?.project_id === projectId?.toString();
 
   const quickAdd =
     enableIssueCreation && isAllowed ? (
@@ -152,13 +151,19 @@ export const BaseGanttRoot = observer(function BaseGanttRoot(props: IBaseGanttRo
             blockUpdateHandler={updateIssueBlockStructure}
             blockToRender={(data: TIssue) => <IssueGanttBlock issueId={data.id} isEpic={isEpic} />}
             sidebarToRender={(sidebarProps) => (
-              <IssueGanttSidebar {...sidebarProps} showAllBlocks isEpic={isEpic} enableBlockExpansion={!isEpic} />
+              <IssueGanttSidebar
+                {...sidebarProps}
+                showAllBlocks
+                isEpic={isEpic}
+                enableBlockExpansion={!isEpic}
+                enableSubBlockReorder={canEditBlock}
+              />
             )}
-            enableBlockLeftResize={canUpdateBlockDates}
-            enableBlockRightResize={canUpdateBlockDates}
-            enableBlockMove={canUpdateBlockDates}
+            enableBlockLeftResize={canEditBlock}
+            enableBlockRightResize={canEditBlock}
+            enableBlockMove={canEditBlock}
             enableReorder={appliedDisplayFilters?.order_by === "sort_order" && isAllowed}
-            enableAddBlock={canUpdateBlockDates}
+            enableAddBlock={canEditBlock}
             enableSelection={isBulkOperationsEnabled && isAllowed}
             quickAdd={quickAdd}
             loadMoreBlocks={loadMoreIssues}

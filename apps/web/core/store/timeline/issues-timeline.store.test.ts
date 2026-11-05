@@ -15,13 +15,15 @@ import { IssuesTimeLineStore } from "./issues-timeline.store";
 function createStore({
   subIssues = {},
   relationMap = {},
+  sortOrders = observable.map<string, number>(),
 }: {
   subIssues?: Record<string, string[]>;
   relationMap?: TIssueRelationMap;
+  sortOrders?: Map<string, number>;
 } = {}) {
   const rootStore = {
     issue: {
-      issues: { getIssueById: (id: string) => ({ id, name: id, sort_order: 0 }) },
+      issues: { getIssueById: (id: string) => ({ id, name: id, sort_order: sortOrders.get(id) ?? 0 }) },
       issueDetail: {
         subIssues: { subIssuesByIssueId: (id: string) => subIssues[id] },
         relation: { relationMap: observable(relationMap) },
@@ -65,6 +67,20 @@ describe("IssuesTimeLineStore rows", () => {
     store.toggleBlockExpanded("b");
 
     expect(store.rows.map((row) => row.key)).toEqual(["a", "a/b"]);
+  });
+
+  it("orders children by their manual sort order and follows sort order updates", () => {
+    const sortOrders = observable.map({ script: 100, recording: 200, editing: 300 });
+    // the sub-work items endpoint returns newest first
+    const store = createStore({ subIssues: { video: ["editing", "recording", "script"] }, sortOrders });
+    store.setBlockIds(["video"]);
+    store.toggleBlockExpanded("video");
+
+    expect(store.rows.map((row) => row.id)).toEqual(["video", "script", "recording", "editing"]);
+
+    // dropping editing between script and recording
+    sortOrders.set("editing", 150);
+    expect(store.rows.map((row) => row.id)).toEqual(["video", "script", "editing", "recording"]);
   });
 });
 
