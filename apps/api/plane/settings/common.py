@@ -325,7 +325,12 @@ RABBITMQ_VHOST = os.environ.get("RABBITMQ_VHOST", "/")
 AMQP_URL = os.environ.get("AMQP_URL")
 
 # Celery Configuration
-if AMQP_URL:
+# CELERY_BROKER_URL takes precedence so a deployment can use Redis (e.g. redis://host:6379/1)
+# as the broker and drop RabbitMQ. Task countdowns stay below Redis' default 1 h visibility
+# timeout (webhook retries are capped by retry_backoff_max = 10 min).
+if os.environ.get("CELERY_BROKER_URL"):
+    CELERY_BROKER_URL = os.environ["CELERY_BROKER_URL"]
+elif AMQP_URL:
     CELERY_BROKER_URL = AMQP_URL
 else:
     CELERY_BROKER_URL = f"amqp://{RABBITMQ_USER}:{RABBITMQ_PASSWORD}@{RABBITMQ_HOST}:{RABBITMQ_PORT}/{RABBITMQ_VHOST}"
@@ -334,8 +339,10 @@ CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_ACCEPT_CONTENT = ["application/json"]
-# Prefork children per worker; unset falls back to cpu_count(), which in containers is
-# the host core count (48 on Railway) and costs ~85 MB of RAM per idle child.
+# "prefork" (default) runs one child process per concurrency slot (~100 MB each); "threads"
+# runs tasks on threads inside the single worker process.
+CELERY_WORKER_POOL = os.environ.get("CELERY_WORKER_POOL") or "prefork"
+# Unset falls back to cpu_count(), which in containers is the host core count (48 on Railway).
 CELERY_WORKER_CONCURRENCY = int(os.environ.get("CELERY_WORKER_CONCURRENCY") or 0) or None
 
 

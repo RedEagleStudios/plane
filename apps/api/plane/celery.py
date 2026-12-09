@@ -5,13 +5,15 @@
 # Python imports
 import os
 import logging
+import threading
 from datetime import timedelta
 
 # Third party imports
-from celery import Celery
+from celery import Celery, beat, bootsteps
 from pythonjsonlogger.json import JsonFormatter
 from celery.signals import after_setup_logger, after_setup_task_logger
 from celery.schedules import crontab, schedule
+from celery.utils.log import get_logger
 
 # Module imports
 from plane.settings.redis import redis_instance
@@ -120,3 +122,57 @@ def setup_task_loggers(logger, *args, **kwargs):
 app.autodiscover_tasks()
 
 app.conf.beat_scheduler = "django_celery_beat.schedulers.DatabaseScheduler"
+
+logger = get_logger(__name__)
+
+
+class _BeatThread(threading.Thread):
+    """Runs the beat scheduler on a thread, restarting it if it crashes."""
+
+    RESTART_DELAY_SECONDS = 30
+
+    def __init__(self, celery_app):
+        super().__init__(name="Beat", daemon=True)
+        self.app = celery_app
+        self.service = None
+        self._stopping = threading.Event()
+
+    def run(self):
+        from django.db import close_old_connections
+
+        self.app.set_current()
+        while not self._stopping.is_set():
+            self.service = beat.Service(self.app, scheduler_cls=self.app.conf.beat_scheduler)
+            try:
+                self.service.start()
+            except Exception:
+                logger.exception("Embedded beat crashed, restarting in %ss", self.RESTART_DELAY_SECONDS)
+                close_old_connections()
+            self._stopping.wait(self.RESTART_DELAY_SECONDS)
+
+    def stop(self):
+        self._stopping.set()
+        if self.service is not None:
+            self.service.stop()
+        self.join(timeout=10)
+
+
+class EmbeddedBeat(bootsteps.StartStopStep):
+    """Runs celery beat as a thread of the worker when CELERY_EMBED_BEAT is true.
+
+    Replaces a separate `celery beat` process, which loads Django a second time (~150 MB).
+    Enable it on one worker only, or every periodic task runs once per worker.
+    """
+
+    label = "EmbeddedBeat"
+    conditional = True
+
+    def __init__(self, worker, **kwargs):
+        self.enabled = os.environ.get("CELERY_EMBED_BEAT", "").lower() in ("1", "true", "yes")
+        super().__init__(worker, **kwargs)
+
+    def create(self, worker):
+        return _BeatThread(worker.app)
+
+
+app.steps["worker"].add(EmbeddedBeat)

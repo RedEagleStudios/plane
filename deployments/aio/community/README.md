@@ -34,7 +34,7 @@ You must provide these environment variables:
 - `DOMAIN_NAME`: Your domain name or IP address
 - `DATABASE_URL`: PostgreSQL connection string
 - `REDIS_URL`: Redis connection string  
-- `AMQP_URL`: RabbitMQ connection string
+- `AMQP_URL`: RabbitMQ connection string (not needed when `CELERY_BROKER_URL` is set)
 
 #### Storage Configuration
 
@@ -102,6 +102,15 @@ docker run --name myaio --rm -it \
 #### API Configuration
 
 - `API_KEY_RATE_LIMIT`: API key rate limit (default: `60/minute`)
+
+#### Background Jobs & Memory
+
+- `CELERY_BROKER_URL`: Celery broker URL; overrides `AMQP_URL`, so a Redis URL such as `redis://host:6379/1` replaces RabbitMQ
+- `CELERY_WORKER_POOL`: `threads` (default) runs tasks on threads in one worker process; `prefork` runs one ~100 MB child process per slot
+- `CELERY_WORKER_CONCURRENCY`: Tasks run in parallel (default: `2`)
+- `CELERY_EMBED_BEAT`: Run the periodic task scheduler as a thread of the worker instead of a separate process (default: `true`)
+- `PLANE_SPACE_ENABLED`: Run the Space server for published projects and intake forms (default: `false`)
+- `PLANE_LIVE_ENABLED`: Run the live server for collaborative Pages editing (default: `true`)
 
 ## Port Mapping
 

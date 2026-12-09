@@ -7,7 +7,7 @@ print_header(){
     echo "------------------------------------------------"
     echo ""
     echo "You are required to pass below environment variables to the script"
-    echo "    DOMAIN_NAME, DATABASE_URL, REDIS_URL, AMQP_URL"
+    echo "    DOMAIN_NAME, DATABASE_URL, REDIS_URL, AMQP_URL (or CELERY_BROKER_URL)"
     echo "    AWS_REGION, AWS_ACCESS_KEY_ID"
     echo "    AWS_SECRET_ACCESS_KEY, AWS_S3_BUCKET_NAME"
     echo ""
@@ -17,13 +17,17 @@ print_header(){
     echo "    APP_PROTOCOL (http or https)"
     echo "    SECRET_KEY (auto-generated on first boot if not set)"
     echo "    LIVE_SERVER_SECRET_KEY (auto-generated on first boot if not set)"
+    echo "    CELERY_BROKER_URL (overrides AMQP_URL, e.g. a redis:// URL instead of RabbitMQ)"
+    echo "    CELERY_WORKER_POOL (default: threads), CELERY_WORKER_CONCURRENCY (default: 2)"
+    echo "    CELERY_EMBED_BEAT (default: true, beat runs inside the worker)"
+    echo "    PLANE_SPACE_ENABLED (default: false), PLANE_LIVE_ENABLED (default: true)"
     echo ""
     echo ""
 }
 
 check_required_env(){
     echo "Checking required environment variables..."
-    local keys=("DOMAIN_NAME" "DATABASE_URL" "REDIS_URL" "AMQP_URL" 
+    local keys=("DOMAIN_NAME" "DATABASE_URL" "REDIS_URL"
                 "AWS_REGION" "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" "AWS_S3_BUCKET_NAME")
     
     local missing_keys=()
@@ -34,6 +38,10 @@ check_required_env(){
             missing_keys+=("$key")
         fi
     done
+    if [ -z "$AMQP_URL" ] && [ -z "$CELERY_BROKER_URL" ]; then
+        echo "  ❌  'AMQP_URL' (or 'CELERY_BROKER_URL') is not set or is empty"
+        missing_keys+=("AMQP_URL")
+    fi
 
     if [ ${#missing_keys[@]} -gt 0 ]; then
         echo ""
@@ -182,6 +190,24 @@ update_env_file(){
     echo ""
 }
 
+# Process layout. The defaults fit a small team on a host that bills for memory; each
+# value can be overridden from the container environment (plane.env never sets them).
+set_process_defaults(){
+    # Celery: a single worker process running tasks on threads, with beat as a thread
+    # inside it, instead of a prefork parent + children + a separate beat process.
+    export CELERY_WORKER_POOL="${CELERY_WORKER_POOL:-threads}"
+    export CELERY_WORKER_CONCURRENCY="${CELERY_WORKER_CONCURRENCY:-2}"
+    export CELERY_EMBED_BEAT="${CELERY_EMBED_BEAT:-true}"
+    case "${CELERY_EMBED_BEAT,,}" in
+        1|true|yes) export PLANE_BEAT_PROCESS=false ;;
+        *) export PLANE_BEAT_PROCESS=true ;;
+    esac
+    # Space serves published projects and intake forms; enable it once something is published.
+    export PLANE_SPACE_ENABLED="${PLANE_SPACE_ENABLED:-false}"
+    # Live serves collaborative editing of Pages.
+    export PLANE_LIVE_ENABLED="${PLANE_LIVE_ENABLED:-true}"
+}
+
 main(){
     print_header
     check_pre_requisites
@@ -189,6 +215,7 @@ main(){
 
     # load plane.env as exported variables
     export $(grep -v '^#' plane.env | xargs)
+    set_process_defaults
 
     /usr/local/bin/supervisord -c /etc/supervisor/conf.d/supervisor.conf
 }
