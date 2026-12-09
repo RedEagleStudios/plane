@@ -316,24 +316,32 @@ if AWS_S3_ENDPOINT_URL and USE_MINIO:
     AWS_S3_CUSTOM_DOMAIN = f"{parsed_url.netloc}/{AWS_STORAGE_BUCKET_NAME}"
     AWS_S3_URL_PROTOCOL = f"{parsed_url.scheme}:"
 
-# RabbitMQ connection settings
-RABBITMQ_HOST = os.environ.get("RABBITMQ_HOST", "localhost")
-RABBITMQ_PORT = os.environ.get("RABBITMQ_PORT", "5672")
-RABBITMQ_USER = os.environ.get("RABBITMQ_USER", "guest")
-RABBITMQ_PASSWORD = os.environ.get("RABBITMQ_PASSWORD", "guest")
-RABBITMQ_VHOST = os.environ.get("RABBITMQ_VHOST", "/")
-AMQP_URL = os.environ.get("AMQP_URL")
 
 # Celery Configuration
-# CELERY_BROKER_URL takes precedence so a deployment can use Redis (e.g. redis://host:6379/1)
-# as the broker and drop RabbitMQ. Task countdowns stay below Redis' default 1 h visibility
-# timeout (webhook retries are capped by retry_backoff_max = 10 min).
-if os.environ.get("CELERY_BROKER_URL"):
-    CELERY_BROKER_URL = os.environ["CELERY_BROKER_URL"]
-elif AMQP_URL:
-    CELERY_BROKER_URL = AMQP_URL
-else:
-    CELERY_BROKER_URL = f"amqp://{RABBITMQ_USER}:{RABBITMQ_PASSWORD}@{RABBITMQ_HOST}:{RABBITMQ_PORT}/{RABBITMQ_VHOST}"
+def _celery_broker_url(environ=os.environ):
+    """
+    Pick the Celery broker. CELERY_BROKER_URL wins over AMQP_URL so a deployment
+    can use Redis (e.g. redis://host:6379/1) and drop RabbitMQ; otherwise
+    AMQP_URL, then a RabbitMQ URL assembled from the RABBITMQ_* variables.
+    """
+    if environ.get("CELERY_BROKER_URL"):
+        return environ["CELERY_BROKER_URL"]
+    if environ.get("AMQP_URL"):
+        return environ["AMQP_URL"]
+    user = environ.get("RABBITMQ_USER", "guest")
+    password = environ.get("RABBITMQ_PASSWORD", "guest")
+    host = environ.get("RABBITMQ_HOST", "localhost")
+    port = environ.get("RABBITMQ_PORT", "5672")
+    vhost = environ.get("RABBITMQ_VHOST", "/")
+    return f"amqp://{user}:{password}@{host}:{port}/{vhost}"
+
+
+CELERY_BROKER_URL = _celery_broker_url()
+if CELERY_BROKER_URL.startswith(("redis://", "rediss://")):
+    # Redis redelivers a reserved but unacknowledged message (ETA/countdown tasks wait
+    # reserved) after the visibility timeout. Keep it above the longest countdown, which
+    # the manual issue version sync commands take as input.
+    CELERY_BROKER_TRANSPORT_OPTIONS = {"visibility_timeout": 12 * 60 * 60}
 
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_SERIALIZER = "json"

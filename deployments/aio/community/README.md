@@ -105,6 +105,8 @@ docker run --name myaio --rm -it \
 
 #### Background Jobs & Memory
 
+The `CELERY_*` options below need a backend built from this repository (`Dockerfile.railway` overlays `apps/api/plane`); with an upstream backend image, `CELERY_EMBED_BEAT` falls back to the separate beat process and the others are ignored.
+
 - `CELERY_BROKER_URL`: Celery broker URL; overrides `AMQP_URL`, so a Redis URL such as `redis://host:6379/1` replaces RabbitMQ
 - `CELERY_WORKER_POOL`: `threads` (default) runs tasks on threads in one worker process; `prefork` runs one ~100 MB child process per slot
 - `CELERY_WORKER_CONCURRENCY`: Tasks run in parallel (default: `2`)

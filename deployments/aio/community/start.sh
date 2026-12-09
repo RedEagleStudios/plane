@@ -198,6 +198,11 @@ set_process_defaults(){
     export CELERY_WORKER_POOL="${CELERY_WORKER_POOL:-threads}"
     export CELERY_WORKER_CONCURRENCY="${CELERY_WORKER_CONCURRENCY:-2}"
     export CELERY_EMBED_BEAT="${CELERY_EMBED_BEAT:-true}"
+    # Embedded beat needs the EmbeddedBeat bootstep from this repository's plane/celery.py;
+    # a backend without it (upstream images) keeps the separate beat process.
+    if ! grep -q "EmbeddedBeat" /app/backend/plane/celery.py 2>/dev/null; then
+        export CELERY_EMBED_BEAT=false
+    fi
     case "${CELERY_EMBED_BEAT,,}" in
         1|true|yes) export PLANE_BEAT_PROCESS=false ;;
         *) export PLANE_BEAT_PROCESS=true ;;
