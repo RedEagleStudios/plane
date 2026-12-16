@@ -441,6 +441,12 @@ LIVE_URL = urljoin(LIVE_BASE_URL, LIVE_BASE_PATH) if LIVE_BASE_URL else None
 # WEB URL
 WEB_URL = os.environ.get("WEB_URL")
 
+# Plane MCP server, Plane's one OAuth client (/auth/o/). The AIO image runs the
+# MCP server and sets these from the same environment; unset disables the endpoints.
+MCP_OAUTH_CLIENT_ID = os.environ.get("PLANE_OAUTH_PROVIDER_CLIENT_ID", "")
+MCP_OAUTH_CLIENT_SECRET = os.environ.get("PLANE_OAUTH_PROVIDER_CLIENT_SECRET", "")
+MCP_OAUTH_REDIRECT_URI = os.environ.get("PLANE_MCP_OAUTH_REDIRECT_URI", "")
+
 HARD_DELETE_AFTER_DAYS = int(os.environ.get("HARD_DELETE_AFTER_DAYS", 60))
 
 

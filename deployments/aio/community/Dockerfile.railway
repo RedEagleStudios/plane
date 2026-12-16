@@ -92,6 +92,12 @@ COPY --from=backend-img /usr/local/bin/ /usr/local/bin/
 RUN pip install --no-cache-dir supervisor \
     && mkdir -p /etc/supervisor/conf.d /app/logs/access /app/logs/error /app/data
 
+# Plane MCP server at /mcp, in its own virtualenv so its dependencies never touch the backend's.
+ARG PLANE_MCP_SERVER_VERSION=0.3.7
+RUN python -m venv /app/mcp/venv \
+    && /app/mcp/venv/bin/pip install --no-cache-dir "plane-mcp-server==${PLANE_MCP_SERVER_VERSION}"
+COPY deployments/aio/community/mcp_server.py /app/mcp/mcp_server.py
+
 COPY deployments/aio/community/start.sh /app/start.sh
 COPY --from=aio-assets /assets/plane.env /app/plane.env
 COPY deployments/aio/community/supervisor.conf /etc/supervisor/conf.d/supervisor.conf

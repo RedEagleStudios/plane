@@ -44,6 +44,10 @@ from .views import (
     GiteaOauthInitiateEndpoint,
     GiteaCallbackSpaceEndpoint,
     GiteaOauthInitiateSpaceEndpoint,
+    # MCP OAuth
+    MCPAppInstallationEndpoint,
+    MCPAuthorizeEndpoint,
+    MCPTokenEndpoint,
 )
 
 urlpatterns = [
@@ -150,4 +154,8 @@ urlpatterns = [
         GiteaCallbackSpaceEndpoint.as_view(),
         name="space-gitea-callback",
     ),
+    ## OAuth for the Plane MCP server
+    path("o/authorize-app/", MCPAuthorizeEndpoint.as_view(), name="mcp-oauth-authorize"),
+    path("o/token/", MCPTokenEndpoint.as_view(), name="mcp-oauth-token"),
+    path("o/app-installation/", MCPAppInstallationEndpoint.as_view(), name="mcp-oauth-app-installation"),
 ]

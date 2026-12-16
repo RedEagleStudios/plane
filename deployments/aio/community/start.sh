@@ -211,6 +211,29 @@ set_process_defaults(){
     export PLANE_SPACE_ENABLED="${PLANE_SPACE_ENABLED:-false}"
     # Live serves collaborative editing of Pages.
     export PLANE_LIVE_ENABLED="${PLANE_LIVE_ENABLED:-true}"
+    # MCP serves Plane to AI agents at /mcp; they sign in with Plane over OAuth.
+    export PLANE_MCP_ENABLED="${PLANE_MCP_ENABLED:-true}"
+    case "${PLANE_MCP_ENABLED,,}" in
+        1|true|yes) configure_mcp ;;
+    esac
+}
+
+# The MCP server (mcp_server.py) is the API's only OAuth client (/auth/o/); both read these.
+configure_mcp(){
+    local origin="${WEB_URL%/}"
+    export PLANE_OAUTH_PROVIDER_BASE_URL="$origin"
+    export PLANE_OAUTH_PROVIDER_CLIENT_ID="${PLANE_OAUTH_PROVIDER_CLIENT_ID:-plane-mcp}"
+    # Derived from SECRET_KEY, so it is stable across redeploys: the secret also keys the
+    # tokens the MCP server issues to its clients, which would otherwise all stop working.
+    if [ -z "$PLANE_OAUTH_PROVIDER_CLIENT_SECRET" ]; then
+        PLANE_OAUTH_PROVIDER_CLIENT_SECRET=$(python3 -c 'import hashlib, hmac, os; print(hmac.new(os.environ["SECRET_KEY"].encode(), b"plane-mcp-oauth-client", hashlib.sha256).hexdigest())')
+    fi
+    export PLANE_OAUTH_PROVIDER_CLIENT_SECRET
+    # mcp_server.py serves the OAuth callback here (issuer {origin}/mcp + /auth/callback).
+    export PLANE_MCP_OAUTH_REDIRECT_URI="$origin/mcp/auth/callback"
+    # Browsers are sent to the public URL; the MCP server calls the API directly.
+    export PLANE_BASE_URL="$origin"
+    export PLANE_INTERNAL_BASE_URL="http://localhost:3004"
 }
 
 main(){

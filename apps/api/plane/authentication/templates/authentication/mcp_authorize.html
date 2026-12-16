@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Connect Plane MCP</title>
+    <style>
+      :root { color-scheme: light dark; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: Canvas; color: CanvasText; }
+      main { width: min(26rem, calc(100vw - 2rem)); padding: 2rem; border: 1px solid color-mix(in srgb, CanvasText 15%, transparent); border-radius: 0.75rem; }
+      h1 { margin: 0 0 0.5rem; font-size: 1.25rem; }
+      p { margin: 0 0 1rem; line-height: 1.5; color: color-mix(in srgb, CanvasText 75%, transparent); }
+      fieldset { margin: 0 0 1.5rem; padding: 0; border: 0; }
+      legend { margin-bottom: 0.5rem; font-weight: 600; }
+      label { display: flex; gap: 0.5rem; align-items: center; padding: 0.5rem 0; }
+      .actions { display: flex; gap: 0.75rem; justify-content: flex-end; }
+      button { font: inherit; padding: 0.5rem 1rem; border-radius: 0.5rem; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); background: transparent; color: inherit; cursor: pointer; }
+      button[value="approve"] { background: #3f76ff; border-color: #3f76ff; color: #fff; }
+    </style>
+  </head>
+  <body>
+    <main>
+      {% if error %}
+        <h1>Can't connect Plane MCP</h1>
+        <p>{{ error }}</p>
+      {% else %}
+        <h1>Connect Plane MCP</h1>
+        <p>
+          An MCP client wants to read and change work in a Plane workspace as
+          <strong>{{ user.email }}</strong>. You can revoke access later under
+          Profile settings &rarr; Personal Access Tokens ("Plane MCP").
+        </p>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="request_id" value="{{ request_id }}" />
+          <fieldset>
+            <legend>Workspace</legend>
+            {% for workspace in workspaces %}
+              <label>
+                <input type="radio" name="workspace_slug" value="{{ workspace.slug }}" {% if forloop.first %}checked{% endif %} />
+                {{ workspace.name }}
+              </label>
+            {% endfor %}
+          </fieldset>
+          <div class="actions">
+            <button type="submit" name="action" value="deny">Cancel</button>
+            <button type="submit" name="action" value="approve">Allow</button>
+          </div>
+        </form>
+      {% endif %}
+    </main>
+  </body>
+</html>
