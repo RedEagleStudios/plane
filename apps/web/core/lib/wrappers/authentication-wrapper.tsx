@@ -92,7 +92,9 @@ export const AuthenticationWrapper = observer(function AuthenticationWrapper(pro
     else {
       if (currentUserProfile?.id && isUserOnboard) {
         const currentRedirectRoute = getWorkspaceRedirectionUrl();
-        router.push(currentRedirectRoute);
+        // Server-rendered pages (the MCP OAuth consent under /auth/) are outside the app router.
+        if (currentRedirectRoute.startsWith("/auth/")) window.location.assign(currentRedirectRoute);
+        else router.push(currentRedirectRoute);
         return <></>;
       } else {
         router.push("/onboarding");

@@ -8,14 +8,17 @@ from django.conf import settings
 # Third party imports
 from rest_framework.throttling import SimpleRateThrottle
 
+# Module imports
+from plane.api.middleware.api_authentication import get_request_api_token
+
 
 class ApiKeyRateThrottle(SimpleRateThrottle):
     scope = "api_key"
     rate = settings.API_KEY_RATE_LIMIT
 
     def get_cache_key(self, request, view):
-        # Retrieve the API key from the request header
-        api_key = request.headers.get("X-Api-Key")
+        # Retrieve the API key (X-Api-Key or bearer token) from the request headers
+        api_key = get_request_api_token(request)
         if not api_key:
             return None  # Allow the request if there's no API key
 

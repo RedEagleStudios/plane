@@ -8,7 +8,7 @@ The AIO image contains the following services:
 
 - **Web App** (Port 3001): Main Plane web interface
 - **Space** (Port 3002): Public project spaces
-- **Admin** (Port 3003): Administrative interface  
+- **Admin** (Port 3003): Administrative interface
 - **API Server** (Port 3004): Backend API
 - **Live Server** (Port 3005): Real-time collaboration
 - **Proxy** (Port 80, 443): Caddy reverse proxy
@@ -21,7 +21,7 @@ The AIO image contains the following services:
 The AIO image requires these external services to be running:
 
 - **PostgreSQL Database**: For data storage
-- **Redis**: For caching and session management  
+- **Redis**: For caching and session management
 - **RabbitMQ**: For message queuing
 - **S3-Compatible Storage**: For file uploads (AWS S3 or MinIO)
 
@@ -33,7 +33,7 @@ You must provide these environment variables:
 
 - `DOMAIN_NAME`: Your domain name or IP address
 - `DATABASE_URL`: PostgreSQL connection string
-- `REDIS_URL`: Redis connection string  
+- `REDIS_URL`: Redis connection string
 - `AMQP_URL`: RabbitMQ connection string (not needed when `CELERY_BROKER_URL` is set)
 
 #### Storage Configuration
@@ -89,7 +89,6 @@ docker run --name myaio --rm -it \
 
 - `SITE_ADDRESS`: Server bind address (default: `:80`)
 
-
 #### Security & Secrets
 
 - `SECRET_KEY`: Django secret key (default provided)
@@ -114,6 +113,14 @@ The `CELERY_*` options below need a backend built from this repository (`Dockerf
 - `PLANE_SPACE_ENABLED`: Run the Space server for published projects and intake forms (default: `false`)
 - `PLANE_LIVE_ENABLED`: Run the live server for collaborative Pages editing (default: `true`)
 
+#### MCP Server
+
+`Dockerfile.railway` also runs the [Plane MCP server](https://github.com/makeplane/plane-mcp-server) at `https://<DOMAIN_NAME>/mcp`. Add that URL to an MCP client; it signs in with Plane over OAuth: the user picks a workspace and approves, and the client gets a token that shows up under Profile settings → Personal Access Tokens as "Plane MCP", where it can be revoked. The OAuth client credentials derive from `SECRET_KEY`, and the MCP server keeps its sessions in database 2 of `REDIS_URL`'s Redis, so connections survive redeploys.
+
+The server loads on the first request (about a second) and unloads after 15 minutes without requests: idle, it holds ~15 MB instead of ~130 MB.
+
+- `PLANE_MCP_ENABLED`: Run the MCP server and the API's OAuth endpoints under `/auth/o/` (default: `true`)
+
 ## Port Mapping
 
 The following ports are exposed:
@@ -127,7 +134,7 @@ The following ports are exposed:
 
 ```bash
 -v /path/to/logs:/app/logs \
--v /path/to/data:/app/data 
+-v /path/to/data:/app/data
 ```
 
 ## Building the Image
@@ -164,7 +171,7 @@ docker exec -it <container-name> supervisorctl status
 ### Common Issues
 
 1. **Database Connection Failed**: Ensure PostgreSQL is accessible and credentials are correct
-2. **Redis Connection Failed**: Verify Redis server is running and URL is correct  
+2. **Redis Connection Failed**: Verify Redis server is running and URL is correct
 3. **File Upload Issues**: Check S3 credentials and bucket permissions
 
 ### Environment Validation

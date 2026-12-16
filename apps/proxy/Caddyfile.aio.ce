@@ -18,6 +18,16 @@
         reverse_proxy localhost:3004
     }
 
+	# Plane MCP server (mcp_server.py) and its OAuth discovery documents
+	@mcp path /mcp /mcp/* /.well-known/oauth-authorization-server* /.well-known/oauth-protected-resource* /.well-known/openid-configuration*
+	handle @mcp {
+        # mcp_server.py restarts after going idle; retry the dial across that gap.
+        reverse_proxy localhost:8211 {
+            lb_try_duration 10s
+            lb_try_interval 250ms
+        }
+    }
+
 	handle_path /god-mode* {
         root * /app/admin
         try_files {path} {path}/ /index.html
