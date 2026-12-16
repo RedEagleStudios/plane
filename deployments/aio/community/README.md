@@ -117,7 +117,7 @@ The `CELERY_*` options below need a backend built from this repository (`Dockerf
 
 `Dockerfile.railway` also runs the [Plane MCP server](https://github.com/makeplane/plane-mcp-server) at `https://<DOMAIN_NAME>/mcp`. Add that URL to an MCP client; it signs in with Plane over OAuth: the user picks a workspace and approves, and the client gets a token that shows up under Profile settings → Personal Access Tokens as "Plane MCP", where it can be revoked. The OAuth client credentials derive from `SECRET_KEY`, and the MCP server keeps its sessions in database 2 of `REDIS_URL`'s Redis, so connections survive redeploys.
 
-The server loads on the first request (about a second) and unloads after 15 minutes without requests: idle, it holds ~15 MB instead of ~130 MB.
+The server loads on the first request (about a second) and unloads after 15 minutes without requests: idle, it holds ~15 MB instead of ~130 MB. It rechecks a client's Plane token every 5 minutes rather than on every request, so a revoked token stops working within 5 minutes, and each tool call spends one request of `API_KEY_RATE_LIMIT`.
 
 - `PLANE_MCP_ENABLED`: Run the MCP server and the API's OAuth endpoints under `/auth/o/` (default: `true`)
 
